@@ -1,0 +1,39 @@
+# Moves each manifest of bucket/ to the latest version of its app with `checkver.ps1` of Scoop, by the `checkver` and `autoupdate` of the manifest, on Windows, where Scoop runs: every day, and when started by hand. scripts/update/commit commits each manifest that changed on its own, once it still parses, since a push with the token of the workflow starts no CI.
+name: Update
+
+on:
+  schedule:
+    - cron: "37 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ScoopInstaller/Scoop
+          path: .scoop
+      # The token lets `checkver.ps1` ask the API of GitHub for the versions past its limit for anonymous requests.
+      - name: Update the manifests
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .scoop/bin/checkver.ps1 -Dir bucket -Update -ThrowError
+      - name: Commit each manifest that changed
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          scripts/update/commit
+          git push

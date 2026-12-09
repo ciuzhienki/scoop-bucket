@@ -1,0 +1,45 @@
+# region TEMPLATE MANAGED
+# endregion
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # For check:history.
+          fetch-depth: 0
+      - uses: jdx/mise-action@v5
+      - run: mise run init
+      - run: mise run ci
+
+  # The bucket on Windows, as scripts/test-windows.ps1 checks it: the tests of Scoop, and FFplayx installed, played, and uninstalled with Scoop.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      # `scoop bucket add` clones the checkout, which needs its history.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: ScoopInstaller/Scoop
+          path: .scoop
+      - shell: pwsh
+        run: ./scripts/test-windows.ps1 .scoop

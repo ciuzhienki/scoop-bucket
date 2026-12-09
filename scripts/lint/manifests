@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Checks each manifest of bucket/: that it parses, that it has what Scoop installs it by, a version, a description, a homepage, a license, and a download with its hash for x64, and what Update updates it by, checkver and autoupdate. It is no full check against the schema of Scoop, whose checkver.ps1 in the Update workflow reads every manifest anew.
+#
+# usage: lint/manifests
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+LOG=$ROOT/scripts/log
+cd "$ROOT"
+
+status=0
+for manifest in bucket/*.json; do
+  jq -e '.version and .description and .homepage and .license and .architecture["64bit"].url and .architecture["64bit"].hash and .checkver and .autoupdate' "$manifest" >/dev/null 2>&1 || {
+    "$LOG" E lint/manifests "$manifest does not parse, or lacks a version, description, homepage, license, 64bit url and hash, checkver, or autoupdate"
+    status=1
+  }
+done
+exit "$status"

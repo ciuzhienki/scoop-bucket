@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Commits each manifest of bucket/ that changed, each on its own, as "fix: update <app> to <version>", once it still parses and has a version; the Update workflow runs it after `checkver.ps1 -Update` of Scoop, whose push starts no CI that would check it.
+#
+# usage: update/commit
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+LOG=$ROOT/scripts/log
+cd "$ROOT"
+
+git diff --name-only -z -- bucket | while IFS= read -r -d '' manifest; do
+  version=$(jq -er .version "$manifest") || {
+    "$LOG" E update/commit "$manifest does not parse, or has no version, after the update"
+    exit 1
+  }
+  app=$(basename "$manifest" .json)
+  git commit --quiet --message "fix: update $app to $version" -- "$manifest"
+  "$LOG" I update/commit "updated $app to $version"
+done
